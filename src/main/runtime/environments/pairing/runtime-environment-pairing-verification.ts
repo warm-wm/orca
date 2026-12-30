@@ -1,4 +1,19 @@
-import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
+import {
+  pairedRuntimeConnectionFromOffer,
+  type PairedRuntimeConnection
+} from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
+import {
+  isRuntimeRelayEndpoint,
+  withTestRelayReach
+} from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
+import type {
+  RuntimeOrchestrationEnvelope,
+  RuntimeRpcResponse
+} from '#shared/remote-runtime/rpc/runtime-rpc-envelope'
+import type { RuntimeCapability } from '#shared/remote-runtime/protocol/protocol-version'
+import { relayControlChannelOpener } from '../connections/runtime-environment-relay-link'
+import { remoteRuntimeOneLinkAllowed } from '../connections/runtime-environment-one-link'
 import {
   addOrUpdateEnvironmentFromPairingCode,
   resolveEnvironment,
@@ -41,6 +56,67 @@ type VerifiedPairingCode = {
   runtimeStatus: RuntimeStatus
 }
 
+const STATUS_PROBE_TIMEOUT_MS = 15_000
+const RELAY_STATUS_PROBE_TIMEOUT_MS = 30_000
+
+async function sendRemoteRuntimeRequestOnRelay<TResult>(
+  connection: PairedRuntimeConnection,
+  method: string,
+  params: unknown,
+  timeoutMs: number,
+  envelope?: RuntimeOrchestrationEnvelope,
+  validateStatus?: (response: RuntimeRpcResponse<RuntimeStatus>) => void,
+  signal?: AbortSignal,
+  clientCapabilities?: readonly RuntimeCapability[]
+): Promise<RuntimeRpcResponse<TResult>> {
+  const openChannel = relayControlChannelOpener(connection, () =>
+    remoteRuntimeOneLinkAllowed('relay-pairing', connection)
+  )
+  const control = new RemoteRuntimeSharedControlConnection(connection, {
+    clientCapabilities,
+    ...(openChannel ? { openChannel } : {})
+  })
+  try {
+    if (validateStatus) {
+      validateStatus(
+        await control.request<RuntimeStatus>('status.get', undefined, timeoutMs, envelope, signal)
+      )
+    }
+    return await control.request<TResult>(method, params, timeoutMs, envelope, signal)
+  } finally {
+    control.close()
+  }
+}
+
+async function requestRuntimeStatus(
+  connection: PairedRuntimeConnection
+): Promise<RuntimeRpcResponse<RuntimeStatus>> {
+  if (isRuntimeRelayEndpoint(connection.endpoint)) {
+    return await sendRemoteRuntimeRequestOnRelay<RuntimeStatus>(
+      connection,
+      'status.get',
+      undefined,
+      RELAY_STATUS_PROBE_TIMEOUT_MS,
+      undefined,
+      undefined,
+      undefined,
+      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
+    )
+  }
+  return await sendRemoteRuntimeRequestOnSocket<RuntimeStatus>(
+    connection,
+    'status.get',
+    undefined,
+    STATUS_PROBE_TIMEOUT_MS,
+    undefined,
+    undefined,
+    undefined,
+    ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
+    undefined,
+    undefined
+  )
+}
+
 /** Proves a pairing link reaches a compatible host that accepts it, without saving anything. */
 async function verifyPairingCode(
   pairingCode: string,
@@ -57,18 +133,20 @@ async function verifyPairingCode(
       message: 'This access link points back to this device.'
     }
   }
+  if (
+    parsed.value.endpointKind === 'relay' &&
+    !isRuntimeRelayEndpoint(parsed.value.pairing.endpoint)
+  ) {
+    return {
+      ok: false,
+      kind: 'host-unreachable',
+      message:
+        'Orca Relay pairing is unavailable in this build. Run an unpackaged development build with ORCA_TEST_RUNTIME_RELAY_PAIRING=1.'
+    }
+  }
   try {
-    const response = await sendRemoteRuntimeRequestOnSocket<RuntimeStatus>(
-      pairedRuntimeConnectionFromOffer(parsed.value.pairing),
-      'status.get',
-      undefined,
-      15_000,
-      undefined,
-      undefined,
-      undefined,
-      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
-      undefined,
-      undefined
+    const response = await requestRuntimeStatus(
+      pairedRuntimeConnectionFromOffer(parsed.value.pairing)
     )
     if (!response.ok) {
       return {
@@ -95,7 +173,8 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   userDataPath: string,
   args: VerifyAndAddRuntimeEnvironmentArgs
 ): Promise<VerifyAndAddRuntimeEnvironmentResult> {
-  const verified = await verifyPairingCode(args.pairingCode, args.allowLoopback)
+  const pairingCode = withTestRelayReach(args.pairingCode)
+  const verified = await verifyPairingCode(pairingCode, args.allowLoopback)
   if (!verified.ok) {
     return verified
   }
@@ -105,6 +184,7 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   try {
     outcome = await addOrUpdateEnvironmentFromPairingCode(userDataPath, {
       ...args,
+      pairingCode,
       // Only a verified key match permits updating an existing server identity.
       runtimeId: runtimeStatus.runtimeId,
       hostPlatform: runtimeStatus.hostPlatform,
@@ -118,7 +198,10 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
     userDataPath,
     saved: outcome.environment,
     offer: link.pairing,
-    hostCapabilities: runtimeStatus.capabilities
+    hostCapabilities: runtimeStatus.capabilities,
+    ...(isRuntimeRelayEndpoint(link.pairing.endpoint)
+      ? { send: sendRemoteRuntimeRequestOnRelay }
+      : {})
   })
   return {
     ok: true,
@@ -137,9 +220,10 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
   if (isEphemeralVmRuntimeEnvironment(existing)) {
     return pairingSaveFailure(null, 'repairCloudWorkspace')
   }
+  const pairingCode = withTestRelayReach(args.pairingCode)
   // SSH tunnel pairings legitimately use loopback links.
   const verified = await verifyPairingCode(
-    args.pairingCode,
+    pairingCode,
     existing.connectionDependency === 'ssh-tunnel'
   )
   if (!verified.ok) {
@@ -156,7 +240,7 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
   let saved: Awaited<ReturnType<typeof updateEnvironmentFromPairingCode>>
   try {
     saved = await updateEnvironmentFromPairingCode(userDataPath, existing.id, {
-      pairingCode: args.pairingCode,
+      pairingCode,
       // The verified same host may have restarted with a new runtimeId.
       runtimeId: verified.runtimeStatus.runtimeId,
       hostPlatform: verified.runtimeStatus.hostPlatform
@@ -168,7 +252,10 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
     userDataPath,
     saved,
     offer: verified.link.pairing,
-    hostCapabilities: verified.runtimeStatus.capabilities
+    hostCapabilities: verified.runtimeStatus.capabilities,
+    ...(isRuntimeRelayEndpoint(verified.link.pairing.endpoint)
+      ? { send: sendRemoteRuntimeRequestOnRelay }
+      : {})
   })
   return {
     ok: true,

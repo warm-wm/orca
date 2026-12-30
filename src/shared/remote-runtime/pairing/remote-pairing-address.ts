@@ -1,5 +1,6 @@
 import { parsePairingCodeDetailed, type PairingCodeParseFailureReason } from './pairing'
 import type { PairingOffer } from './mobile-relay-pairing-offer'
+import { isRuntimeRelayEndpoint, parseRuntimeRelayEndpoint } from './runtime-relay-endpoint'
 import { isPrivateIpv6Address } from '../../network/private-ipv6-address'
 import { isTailnetIPv4Address } from '../../network/tailnet-address'
 
@@ -11,6 +12,7 @@ export type RemotePairingEndpointKind =
   | 'lan'
   | 'public'
   | 'custom'
+  | 'relay'
 
 export type ParsedHostAccessLink = {
   pairing: PairingOffer
@@ -170,6 +172,26 @@ export function parseHostAccessLink(input: string): ParseHostAccessLinkResult {
       ok: false,
       kind: 'mobile-only',
       message: 'This link grants mobile-only access. Generate a link for another Orca client.'
+    }
+  }
+  if (pairing.relay || isRuntimeRelayEndpoint(pairing.endpoint)) {
+    const reach = isRuntimeRelayEndpoint(pairing.endpoint)
+      ? parseRuntimeRelayEndpoint(pairing.endpoint)
+      : pairing.relay
+    if (!reach) {
+      return {
+        ok: false,
+        kind: 'invalid-destination',
+        message: 'This access link contains an invalid destination.'
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        pairing,
+        displayEndpoint: reach.relayHostId,
+        endpointKind: 'relay'
+      }
     }
   }
   let endpoint: URL
