@@ -61,7 +61,11 @@ export function relayControlChannelOpener(
   if (!isRuntimeRelayEndpoint(connection.endpoint)) {
     return null
   }
-  const key = pairedRuntimeConnectionIdentity(connection)
+  // Test Relay pairings exchange tokens after connecting; key by device so resume survives it.
+  const key =
+    connection.credential.kind === 'token' && connection.pairedDeviceId
+      ? `relay-device:${connection.pairedDeviceId}`
+      : pairedRuntimeConnectionIdentity(connection)
   // A host signed in to by key is a share's: once the share is gone, nothing is left to dial.
   const store: RuntimeRelayCredentialStore =
     sharedHostRelay ??
