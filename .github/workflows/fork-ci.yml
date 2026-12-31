@@ -25,5 +25,7 @@ jobs:
         with:
           native-runtime: node
       - uses: ./.github/actions/install-mobile-dependencies
+      - name: Prepare pinned Electron for updater tests
+        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
       - name: Check changes against the upstream release
         run: pnpm check:changed --base=refs/tags/v1.4.328
