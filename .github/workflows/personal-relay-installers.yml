@@ -1,0 +1,96 @@
+name: Personal Relay installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/personal-relay-32801]
+    paths: [.github/workflows/personal-relay-installers.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  template:
+    if: github.repository == 'warm-wm/orca'
+    uses: warm-wm/orca/.github/workflows/qualified-orcad-template.yml@ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+    with:
+      ref: ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+      disable_cache: true
+
+  installer:
+    needs: template
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win32-x64, runner: windows-2022 }
+          - { target: darwin-arm64, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v6
+        with:
+          ref: ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: electron
+      - uses: ./.github/actions/install-mobile-dependencies
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/prepare-windows-package-rust
+      - uses: ./.github/actions/build-bun-aot-runtime-asset
+        with:
+          out-dir: .build/bun-aot-runtime
+      - run: pnpm run build:release
+      - uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+      - name: Package personal installer
+        run: |
+          set -euo pipefail
+          node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs "$TARGET"
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          binary=".build/bun-aot-runtime/orca-runtime-$TARGET"
+          if [[ "$TARGET" == win32-x64 ]]; then binary+=.exe; fi
+          test -s "$binary"
+          export ORCA_BUNDLED_BUN_AOT_RUNTIME="$binary" ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME=1
+          case "$TARGET" in
+            win32-x64)
+              pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
+              installer=dist/orca-windows-setup.exe
+              ;;
+            darwin-arm64)
+              pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg --arm64 --publish never -c.mac.identity=-
+              codesign --verify --deep --strict dist/mac-arm64/Orca.app
+              installer=dist/orca-macos-arm64.dmg
+              ;;
+          esac
+          test -s "$installer"
+          mkdir -p personal
+          cp "$installer" personal/
+          cd personal
+          node --input-type=module - "${installer##*/}" > SHA256SUMS <<'NODE'
+          import { createHash } from 'node:crypto'
+          import { createReadStream } from 'node:fs'
+          const filename = process.argv[2]
+          const hash = createHash('sha256')
+          for await (const chunk of createReadStream(filename)) hash.update(chunk)
+          console.log(`${hash.digest('hex')}  ${filename}`)
+          NODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-v1.4.32801-personal-${{ matrix.target }}
+          path: personal/
+          if-no-files-found: error
+          retention-days: 7
