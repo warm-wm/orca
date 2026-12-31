@@ -38,33 +38,19 @@ jobs:
           git merge-base --is-ancestor "$sha" origin/fix/desktop-relay-pairing-328
           printf 'sha=%s\ntag=%s\n' "$sha" "$TAG" >> "$GITHUB_OUTPUT"
 
-  template:
-    needs: prepare
-    uses: ./.github/workflows/qualified-orcad-template.yml
-    with:
-      ref: ${{ needs.prepare.outputs.sha }}
-      disable_cache: true
-
   installer:
-    needs: [prepare, template]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { target: win32-x64, runner: windows-2022 }
-          - { target: darwin-arm64, runner: macos-15 }
-    runs-on: ${{ matrix.runner }}
+    needs: prepare
+    runs-on: windows-2022
     timeout-minutes: 150
     defaults:
       run:
         shell: bash
     env:
-      TARGET: ${{ matrix.target }}
+      TARGET: win32-x64
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
-      - if: runner.os == 'Windows'
-        run: git config --global core.longpaths true
+      - run: git config --global core.longpaths true
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
@@ -73,36 +59,21 @@ jobs:
         with:
           native-runtime: electron
       - uses: ./.github/actions/install-mobile-dependencies
-      - if: runner.os == 'Windows'
-        uses: ./.github/actions/prepare-windows-package-rust
+      - uses: ./.github/actions/prepare-windows-package-rust
       - uses: ./.github/actions/build-bun-aot-runtime-asset
         with:
           out-dir: .build/bun-aot-runtime
       - run: pnpm run build:release
-      - uses: actions/download-artifact@v8
-        with:
-          name: orcad-template
-          path: out/orcad-template
       - name: Package personal installer
         run: |
           set -euo pipefail
           node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs "$TARGET"
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
-          binary=".build/bun-aot-runtime/orca-runtime-$TARGET"
-          if [[ "$TARGET" == win32-x64 ]]; then binary+=.exe; fi
+          binary=".build/bun-aot-runtime/orca-runtime-$TARGET.exe"
           test -s "$binary"
           export ORCA_BUNDLED_BUN_AOT_RUNTIME="$binary" ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME=1
-          case "$TARGET" in
-            win32-x64)
-              pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
-              installer=dist/orca-windows-setup.exe
-              ;;
-            darwin-arm64)
-              pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg --arm64 --publish never -c.mac.identity=-
-              codesign --verify --deep --strict dist/mac-arm64/Orca.app
-              installer=dist/orca-macos-arm64.dmg
-              ;;
-          esac
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
+          installer=dist/orca-windows-setup.exe
           test -s "$installer"
           mkdir -p personal
           cp "$installer" personal/
@@ -117,7 +88,7 @@ jobs:
           NODE
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-${{ needs.prepare.outputs.tag }}-${{ matrix.target }}
+          name: orca-${{ needs.prepare.outputs.tag }}-win32-x64
           path: personal/
           if-no-files-found: error
           retention-days: 7
@@ -150,20 +121,21 @@ jobs:
           exit 1
       - uses: actions/download-artifact@v8
         with:
-          pattern: orca-${{ needs.prepare.outputs.tag }}-*
+          name: orca-${{ needs.prepare.outputs.tag }}-win32-x64
           path: packages
       - name: Verify installers and publish manual downloads
         run: |
           set -euo pipefail
-          windows="packages/orca-$TAG-win32-x64"
-          mac="packages/orca-$TAG-darwin-arm64"
-          test -s "$windows/orca-windows-setup.exe"
-          test -s "$mac/orca-macos-arm64.dmg"
-          (cd "$windows"; sha256sum orca-windows-setup.exe | diff - SHA256SUMS)
-          (cd "$mac"; sha256sum orca-macos-arm64.dmg | diff - SHA256SUMS)
-          cat "$windows/SHA256SUMS" "$mac/SHA256SUMS" > SHA256SUMS
+          cd packages
+          test -s orca-windows-setup.exe
+          sha256sum orca-windows-setup.exe | diff - SHA256SUMS
+          mv SHA256SUMS orca-windows-setup.exe.sha256
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE_SHA"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" orca-windows-setup.exe orca-windows-setup.exe.sha256
+            exit 0
+          fi
           gh release create "$TAG" --verify-tag --prerelease --latest=false \
             --title "Orca Relay $TAG (personal)" \
-            --notes "Manual install only. Windows x64: unsigned. macOS Apple Silicon: ad-hoc signed, not notarized. No automatic update manifests." \
-            "$windows/orca-windows-setup.exe" "$mac/orca-macos-arm64.dmg" SHA256SUMS
+            --notes "Manual install only. Windows x64: unsigned. No automatic update manifests." \
+            orca-windows-setup.exe orca-windows-setup.exe.sha256
