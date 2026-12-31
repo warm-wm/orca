@@ -8,7 +8,10 @@ import { cn } from '@/lib/class-names'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import type { MobileRelayStatus } from '../../../../../shared/remote-runtime/relay/mobile-relay-status'
-import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import {
+  isMobilePairingAuthSignedIn,
+  type MobilePairingConnectionMode
+} from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import { MobilePairingPathOption } from './MobilePairingPathOption'
 import { MobileRelaySignInPanel } from './MobileRelaySignInPanel'
 import { relayClockSkewMessage } from '../relay-clock-skew-message'
@@ -57,7 +60,7 @@ export function MobilePairingConnectionOptions({
   const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const relayStatus = useMobileRelayStatus()
-  const signedIn = authStatus?.state === 'connected'
+  const signedIn = isMobilePairingAuthSignedIn(authStatus)
   const reconnectRequired = authStatus?.state === 'reconnect-required'
   // Unconfigured builds have no Relay sign-in endpoint; mark unavailable instead of offering a dead CTA.
   const configured = authStatus?.configured !== false

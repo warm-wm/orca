@@ -15,6 +15,7 @@ import { MobilePageContent } from './MobilePageContent'
 import { useMobileInstallQr } from './use-mobile-install-qr'
 import {
   canMintMobilePairingOffer,
+  isMobilePairingAuthSignedIn,
   type MobilePairingConnectionMode
 } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import { useMobilePairingConnectionMode } from './use-mobile-pairing-connection-mode'
@@ -47,9 +48,8 @@ export default function MobilePage(): React.JSX.Element {
   const [pairingQrError, setPairingQrError] = useState(false)
   const [relayMintFailure, setRelayMintFailure] = useState<MobileRelayMintFailure | null>(null)
   const [pairLoading, setPairLoading] = useState(false)
-  const signedIn = useAppStoreFields(
-    ['orcaProfileAuthStatus'],
-    (state) => state.orcaProfileAuthStatus?.state === 'connected'
+  const signedIn = useAppStoreFields(['orcaProfileAuthStatus'], (state) =>
+    isMobilePairingAuthSignedIn(state.orcaProfileAuthStatus)
   )
   const refreshAuthStatus = appStoreActions.fetchOrcaProfileAuthStatus
   const [connectionMode, setConnectionMode] = useMobilePairingConnectionMode()

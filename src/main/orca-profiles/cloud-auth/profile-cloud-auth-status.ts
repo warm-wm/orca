@@ -7,6 +7,7 @@ import { getManagedPolicyState } from '../managed-policy/managed-policy-state'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'
 import { readCloudSession } from '../cloud-session/profile-cloud-session-owner'
 import { sessionBelongsToProfile } from '../cloud-session/profile-cloud-session-identity'
+import { isSelfHostedRelayActive } from '../../runtime/mobile-cloud-relay/self-hosted/self-hosted-relay-config'
 
 function withManagedGate(
   status: OrcaProfileAuthStatus,
@@ -14,7 +15,10 @@ function withManagedGate(
 ): OrcaProfileAuthStatus {
   const withOrigin = signInOrigin ? { ...status, signInOrigin } : status
   const managedGate = evaluateManagedAuthGate(getManagedPolicyState(), withOrigin)
-  return managedGate ? { ...withOrigin, managedGate } : withOrigin
+  const withSelfHosted = isSelfHostedRelayActive()
+    ? { ...withOrigin, selfHostedRelay: true }
+    : withOrigin
+  return managedGate ? { ...withSelfHosted, managedGate } : withSelfHosted
 }
 
 export function getOrcaProfileAuthStatusFromProfile(

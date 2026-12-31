@@ -5,12 +5,24 @@ import {
   refreshAfterRejectedAccessToken
 } from '../../../orca-profiles/cloud-session/profile-cloud-session-refresh'
 import type { RelayAuthContext } from './relay-auth-identity'
+import {
+  getSelfHostedRelayConfig,
+  SELF_HOSTED_RELAY_ACCESS_TOKEN,
+  SELF_HOSTED_RELAY_IDENTITY
+} from '../self-hosted/self-hosted-relay-config'
 
 export async function readRelayAuthContext(
   authConfig: OrcaCloudAuthConfig,
   userDataPath: string,
   rejectedAccessToken?: string
 ): Promise<RelayAuthContext | null> {
+  if (getSelfHostedRelayConfig() !== null) {
+    return {
+      identity: { ...SELF_HOSTED_RELAY_IDENTITY },
+      accessToken: SELF_HOSTED_RELAY_ACCESS_TOKEN,
+      relayEntitled: true
+    }
+  }
   const active = ensureActiveOrcaProfile(userDataPath)
   if (!active.profile.cloud) {
     return null
