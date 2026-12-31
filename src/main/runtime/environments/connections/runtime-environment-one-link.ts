@@ -3,7 +3,10 @@ import {
   remoteRuntimeOneLinkTestSwitchOn,
   setRemoteRuntimeOneLink
 } from '#shared/remote-runtime/control/remote-runtime-one-link'
-import { isRuntimeRelayEndpoint } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import {
+  isRuntimeRelayEndpoint,
+  packagedDesktopRelayPairingEnabled
+} from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
 import { ORCA_CLOUD_RELAY_ONE_LINK_FLAG } from '#shared/orca-profiles/orca-cloud-capabilities'
 import { isActiveCloudFlagOn } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
 import type { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
@@ -30,7 +33,11 @@ export function remoteRuntimeOneLinkAllowed(
     return true
   }
   if (isRuntimeRelayEndpoint(connection.endpoint)) {
-    return isActiveCloudFlagOn(ORCA_CLOUD_RELAY_ONE_LINK_FLAG) || remoteRuntimeOneLinkTestSwitchOn()
+    return (
+      isActiveCloudFlagOn(ORCA_CLOUD_RELAY_ONE_LINK_FLAG) ||
+      packagedDesktopRelayPairingEnabled() ||
+      remoteRuntimeOneLinkTestSwitchOn()
+    )
   }
   return remoteRuntimeOneLinkTestSwitchOn() && !isWslOrcadEnvironmentId(environmentId)
 }

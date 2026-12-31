@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { getAppEnvironment, hasAppEnvironment } from '../../app-lifecycle/app-environment'
 import { unshippedTestSwitchOn } from '../../app-lifecycle/unshipped-test-switch'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
 import { PAIRING_RELAY_OFFER_FIELDS, type PairingRelay } from './mobile-relay-pairing-offer'
@@ -6,16 +7,23 @@ import { encodePairingOffer, parsePairingCode } from './pairing'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /**
- * Test-only Relay reach for a paired runtime (dev builds, `ORCA_TEST_RUNTIME_RELAY_PAIRING`): the
+ * Relay reach for a paired runtime (installed fork or opted-in development build): the
  * host's cell, Relay host id and first invite, kept where a paired server keeps its address. No
  * socket opener can dial it, so a host reached this way is reached only over its Relay link.
  */
 const RELAY_ENDPOINT_PREFIX = 'orca-relay:'
 const RUNTIME_RELAY_PAIRING_TEST_SWITCH = 'ORCA_TEST_RUNTIME_RELAY_PAIRING'
 
-/** Both sides: a host mints runtime offers with a Relay invite, a client pairs over it. */
-export function runtimeRelayPairingTestSwitchOn(): boolean {
+export function devRuntimeRelayInviteRequested(): boolean {
   return unshippedTestSwitchOn(RUNTIME_RELAY_PAIRING_TEST_SWITCH)
+}
+
+export function packagedDesktopRelayPairingEnabled(): boolean {
+  return hasAppEnvironment() && getAppEnvironment().isPackaged()
+}
+
+export function runtimeRelayPairingTestSwitchOn(): boolean {
+  return packagedDesktopRelayPairingEnabled() || devRuntimeRelayInviteRequested()
 }
 
 /** Token auth carries capabilities on direct sockets; over Relay only for the test pairing, so a
@@ -101,7 +109,7 @@ export function redactRuntimeRelayEndpoint(endpoint: string): string {
 /** Under the test switch, a pairing code with a Relay invite pairs over Relay only. */
 export function withTestRelayReach(pairingCode: string): string {
   const offer = runtimeRelayPairingTestSwitchOn() ? parsePairingCode(pairingCode) : null
-  if (!offer?.relay) {
+  if (!offer?.relay || offer.scope === 'mobile') {
     return pairingCode
   }
   const { relay, ...direct } = offer

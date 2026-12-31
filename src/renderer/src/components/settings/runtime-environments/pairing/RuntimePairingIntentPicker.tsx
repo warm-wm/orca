@@ -23,6 +23,14 @@ export function RuntimePairingIntentPicker({
       )
     },
     {
+      value: 'relay',
+      label: t('auto.lib.remotePairingCopy.relay', 'Relay'),
+      description: t(
+        'auto.components.settings.RuntimePairingUrlGenerator.accessLinkHelp',
+        'Paste this into Add server on the other Orca.'
+      )
+    },
+    {
       value: 'local',
       label: t('auto.components.settings.RuntimePairingUrlGenerator.thisComputer', 'This computer'),
       description: t(

@@ -103,7 +103,7 @@ export function RuntimePairingGeneratorForm({
             invalid={customAddressInvalid}
             onAddressChange={onSelectedAddressChange}
           />
-        ) : (
+        ) : intent === 'relay' ? null : (
           <RuntimePairingInterfacePicker
             networkInterfaces={networkInterfaces}
             disconnectedInterface={disconnectedInterface}

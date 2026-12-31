@@ -3,7 +3,7 @@ import type { GlobalSettings } from '../../../../../../shared/settings/global-se
 
 export const RUNTIME_PAIRING_LOOPBACK_ADDRESS = '127.0.0.1'
 
-export type RuntimePairingIntent = 'another' | 'local' | 'custom'
+export type RuntimePairingIntent = 'another' | 'local' | 'custom' | 'relay'
 
 export type RuntimePairingInterface = NonNullable<GlobalSettings['runtimePairingInterface']>
 
@@ -51,6 +51,9 @@ export function followedRuntimePairingInterface(
 
 // Only explicit local intent forbids network reach; custom loopback addresses may front SSH/reverse-proxy tunnels.
 export function runtimePairingReachForIntent(intent: RuntimePairingIntent): RuntimePairingReach {
+  if (intent === 'relay') {
+    return 'relay'
+  }
   return intent === 'local' ? 'this-computer' : 'network'
 }
 
@@ -114,7 +117,7 @@ export function selectRuntimePairingIntent(
 ): string {
   runtimePairingLinkCache.intent = intent
   const selectedAddress =
-    intent === 'local'
+    intent === 'local' || intent === 'relay'
       ? RUNTIME_PAIRING_LOOPBACK_ADDRESS
       : intent === 'another'
         ? resolveAnotherDeviceAddress(networkInterfaces, '', chosenInterface)

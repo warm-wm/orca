@@ -6,6 +6,10 @@ import type { RuntimeAccessGrant } from '../../shared/remote-runtime/host-catalo
 import { coordinateMobileQrRequests } from './mobile-qr-request'
 import type { RuntimePairingReach } from '../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import {
+  devRuntimeRelayInviteRequested,
+  runtimeRelayPairingTestSwitchOn
+} from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import {
   isPairedMobileDevice,
   isSupersededMobileTokenRow,
   type DeviceEntry
@@ -132,28 +136,34 @@ export function registerMobileHandlers(
   ipc.handle(
     'mobile:getRuntimePairingUrl',
     async (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
+      const relayOnly = args?.reach === 'relay'
+      if (relayOnly && !runtimeRelayPairingTestSwitchOn()) {
+        return { available: false as const }
+      }
       const direct = await requestRuntimePairingOffer(
         rpcServer,
         {
-          address: args?.address,
+          address: relayOnly ? '127.0.0.1' : args?.address,
           rotate: args?.rotate,
-          reach: args?.reach,
+          reach: relayOnly ? 'this-computer' : args?.reach,
           offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
         },
         getDefaultRouteInterfaceNames
       )
-      const offer = direct.available ? await rpcServer.withTestRelayInvite(direct) : direct
+      const addRelayInvite = relayOnly || devRuntimeRelayInviteRequested()
+      const offer =
+        direct.available && addRelayInvite ? await rpcServer.withTestRelayInvite(direct) : direct
       if (!offer.available) {
         // Preserve actionable widening failure guidance rather than generic unavailability.
         return offer.reason === 'network_exposure_failed'
           ? { available: false as const, reason: offer.reason, guidance: offer.guidance }
-          : { available: false as const }
+          : { available: false as const, ...(relayOnly && { guidance: offer.guidance }) }
       }
 
       return {
         available: true as const,
         pairingUrl: offer.pairingUrl,
-        webClientUrl: offer.webClientUrl,
+        webClientUrl: relayOnly ? null : offer.webClientUrl,
         endpoint: offer.endpoint,
         deviceId: offer.deviceId,
         expiresAt: offer.offerExpiresAt
