@@ -4,7 +4,11 @@
 
 The support switch `ORCA_DISABLE_REMOTE_RUNTIME_ONE_LINK=1` disables the Relay link. Developer builds retain `ORCA_TEST_RUNTIME_RELAY_PAIRING` and `ORCA_TEST_REMOTE_RUNTIME_ONE_LINK`. The resume credential for this desktop pairing is still in memory: a restarted client may need to pair again.
 
-## Cut a version
+## Personal releases (default for desktop Relay)
+
+On `fix/desktop-relay-pairing-328`, set `package.json` to the next app version (for example `1.4.32802`), run `pnpm check:changed`, and push the commit. Tag that exact commit `v1.4.32802-personal` and push the tag. The `-personal` suffix selects the distribution channel; the app keeps its numeric version. Do not move existing tags. **Personal Relay installers** checks the version and release branch, builds the Windows x64 NSIS and Apple Silicon DMG, and waits for the matching branch **Fork CI** run. Both installers and their SHA-256 checksums are required before GitHub publishes a prerelease. These are manual downloads, not an automatic update feed: Windows is unsigned, macOS is ad-hoc signed without notarization, and no signing secrets are used. The prerelease does not become Latest.
+
+## Cut a signed version
 
 1. Update `package.json` on the release branch. Run `pnpm check:changed --base=refs/tags/v1.4.328` and push the branch. Wait for **Fork CI**.
 2. In the fork's **Settings → Secrets and variables → Actions**, configure these repository secrets. Never put their values in this repository, workflow logs or chat:

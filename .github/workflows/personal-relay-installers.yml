@@ -1,25 +1,41 @@
 name: Personal Relay installers
 
 on:
-  workflow_dispatch:
   push:
-    branches: [build/personal-relay-32801]
-    paths: [.github/workflows/personal-relay-installers.yml]
+    tags: ['v*-personal']
 
 permissions:
   contents: read
   actions: read
 
 jobs:
-  template:
+  prepare:
     if: github.repository == 'warm-wm/orca'
-    uses: warm-wm/orca/.github/workflows/qualified-orcad-template.yml@ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pin
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-personal$ ]]
+          test "v$(jq -r .version package.json)-personal" = "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/fix/desktop-relay-pairing-328
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  template:
+    needs: prepare
+    uses: ./.github/workflows/qualified-orcad-template.yml
     with:
-      ref: ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+      ref: ${{ needs.prepare.outputs.sha }}
       disable_cache: true
 
   installer:
-    needs: template
+    needs: [prepare, template]
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +56,7 @@ jobs:
         run: git config --global core.longpaths true
       - uses: actions/checkout@v6
         with:
-          ref: ec6a9e67d3a6459677b8f98bdaec027005aaaf26
+          ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
       - uses: ./.github/actions/install-node-dependencies
         with:
@@ -90,7 +106,52 @@ jobs:
           NODE
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-v1.4.32801-personal-${{ matrix.target }}
+          name: orca-${{ github.ref_name }}-${{ matrix.target }}
           path: personal/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    needs: [prepare, installer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - name: Require successful Fork CI on this release commit
+        run: |
+          set -euo pipefail
+          for attempt in {1..180}; do
+            state=$(gh api "repos/$GH_REPO/actions/workflows/fork-ci.yml/runs?branch=fix%2Fdesktop-relay-pairing-328&event=push&head_sha=$SOURCE_SHA&per_page=1" \
+              --jq '.workflow_runs[0] | .conclusion // .status // "waiting"')
+            case "$state" in
+              success) exit 0 ;;
+              queued|in_progress|pending|waiting) sleep 30 ;;
+              *) echo "::error::Fork CI: $state"; exit 1 ;;
+            esac
+          done
+          exit 1
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: orca-${{ github.ref_name }}-*
+          path: packages
+      - name: Verify installers and publish manual downloads
+        run: |
+          set -euo pipefail
+          windows="packages/orca-$TAG-win32-x64"
+          mac="packages/orca-$TAG-darwin-arm64"
+          test -s "$windows/orca-windows-setup.exe"
+          test -s "$mac/orca-macos-arm64.dmg"
+          (cd "$windows"; sha256sum orca-windows-setup.exe | diff - SHA256SUMS)
+          (cd "$mac"; sha256sum orca-macos-arm64.dmg | diff - SHA256SUMS)
+          cat "$windows/SHA256SUMS" "$mac/SHA256SUMS" > SHA256SUMS
+          gh release create "$TAG" --verify-tag --prerelease --latest=false \
+            --title "Orca Relay $TAG (personal)" \
+            --notes "Manual install only. Windows x64: unsigned. macOS Apple Silicon: ad-hoc signed, not notarized. No automatic update manifests." \
+            "$windows/orca-windows-setup.exe" "$mac/orca-macos-arm64.dmg" SHA256SUMS
