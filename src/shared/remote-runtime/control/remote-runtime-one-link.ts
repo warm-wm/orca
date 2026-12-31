@@ -13,7 +13,10 @@ import type { RemoteRuntimeSharedControlConnection } from './remote-runtime-shar
 import type { RemoteRuntimeSharedControlConnectionOptions } from './remote-runtime-shared-control-types'
 import { SharedControlBinaryChannels } from './remote-runtime-shared-control-binary-channels'
 import { remoteRuntimeUnavailableError } from '../requests/remote-runtime-request-frames'
-import { unshippedTestSwitchOn } from '../../app-lifecycle/unshipped-test-switch'
+import {
+  packagedRelayTestSwitchOn,
+  unshippedTestSwitchOn
+} from '../../app-lifecycle/unshipped-test-switch'
 import { pairedRuntimeConnectionViewIdentity } from '../pairing/paired-runtime-connection'
 
 /**
@@ -44,9 +47,13 @@ function envFlag(name: string): boolean {
   return typeof process !== 'undefined' && process.env?.[name] === '1'
 }
 
-/** Never on in a shipped build, whatever its environment says. */
+/** Dev builds follow the env switch; fork packages ship it on unless the local kill switch is set. */
 export function remoteRuntimeOneLinkTestSwitchOn(): boolean {
-  return unshippedTestSwitchOn(ONE_LINK_TEST_SWITCH) && !envFlag(ONE_LINK_LOCAL_KILL)
+  return (
+    (unshippedTestSwitchOn(ONE_LINK_TEST_SWITCH) ||
+      packagedRelayTestSwitchOn(ONE_LINK_TEST_SWITCH)) &&
+    !envFlag(ONE_LINK_LOCAL_KILL)
+  )
 }
 
 export function remoteRuntimeOneLinkLocallyDisabled(): boolean {

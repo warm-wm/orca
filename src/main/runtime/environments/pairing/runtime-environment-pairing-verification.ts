@@ -140,8 +140,7 @@ async function verifyPairingCode(
     return {
       ok: false,
       kind: 'host-unreachable',
-      message:
-        'Orca Relay pairing is unavailable in this build. Run an unpackaged development build with ORCA_TEST_RUNTIME_RELAY_PAIRING=1.'
+      message: 'Orca Relay pairing is unavailable in this build.'
     }
   }
   try {
