@@ -353,7 +353,8 @@ const macUsageDescriptions = {
   ...MACOS_FOLDER_USAGE_DESCRIPTIONS
 }
 // Developer ID team that signs every release-channel mac build.
-const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
+const ORCA_MAC_TEAM_ID = process.env.APPLE_TEAM_ID?.trim() || '6CX3WHS9HZ'
+const forkWindowsPublisher = process.env.ORCA_WINDOWS_PUBLISHER_NAME?.trim()
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
@@ -959,8 +960,14 @@ module.exports = {
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
     signtoolOptions: {
-      sign: signWindowsUninstallerViaSignPath,
-      ...(isWinDevChannel ? {} : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
+      ...(forkWindowsPublisher ? {} : { sign: signWindowsUninstallerViaSignPath }),
+      ...(isWinDevChannel
+        ? {}
+        : {
+            publisherName: forkWindowsPublisher
+              ? [forkWindowsPublisher]
+              : WINDOWS_RELEASE_PUBLISHER_NAMES
+          })
     },
     ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
@@ -1247,7 +1254,7 @@ module.exports = {
   npmRebuild: true,
   publish: {
     provider: 'github',
-    owner: 'stablyai',
+    owner: 'warm-wm',
     repo: devChannelRepo ?? 'orca',
     // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
     releaseType: devChannelRepo ? 'prerelease' : 'draft',

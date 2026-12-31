@@ -1,9 +1,9 @@
 #!/bin/sh
 # User-level standalone Linux server installer for Orca (POSIX sh, no sudo/bash/python3).
-#   curl -fsSL https://github.com/stablyai/orca/releases/latest/download/install-orca-server.sh | sh
+#   curl -fsSL https://github.com/warm-wm/orca/releases/latest/download/install-orca-server.sh | sh
 set -eu
 
-releases_base="${ORCA_RELEASE_BASE_URL:-https://github.com/stablyai/orca/releases}"
+releases_base="${ORCA_RELEASE_BASE_URL:-https://github.com/warm-wm/orca/releases}"
 requested_version="${ORCA_VERSION:-}"
 install_root="${ORCA_INSTALL_DIR:-}"
 bin_dir="${ORCA_INSTALL_BIN_DIR:-}"

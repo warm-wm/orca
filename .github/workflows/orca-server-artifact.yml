@@ -32,6 +32,10 @@ on:
         description: Name of this run's qualified orcad-template artifact; blank builds the host slot
         type: string
         default: ''
+      fork_bun_release_asset:
+        description: Export the tested standalone tar as a zstd release asset
+        type: boolean
+        default: false
       standalone_bun:
         description: Build standalone Bun zero-Node server tarball when building a host slot
         type: boolean
@@ -45,7 +49,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: orca-server-artifact-${{ inputs.ref && format('run-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
+  group: orca-server-artifact-${{ inputs.ref && format('run-{0}', github.run_id) || github.event.pull_request.number || github.ref }}${{ inputs.fork_bun_release_asset && '-bun' || '' }}
   cancel-in-progress: ${{ !inputs.ref }}
 
 jobs:
@@ -142,6 +146,7 @@ jobs:
       - name: Build Rust and POSIX helpers for standalone Bun slot
         if: steps.supported.outputs.supported == 'true' && inputs.template_artifact == '' && inputs.standalone_bun
         run: |
+          (cd native && rustup toolchain install && rustup target add "$(uname -m)-unknown-linux-musl")
           node config/scripts/native-build/build-orca-terminal-host.mjs --glibc-floor=server
           node config/scripts/native-build/build-orca-sidecar.mjs --glibc-floor=server
           node config/scripts/native-build/build-journal-file-lock.mjs
@@ -151,6 +156,7 @@ jobs:
         if: steps.supported.outputs.supported == 'true' && inputs.template_artifact == ''
         env:
           ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
+          ORCAD_OMIT_AGENT_BROWSER: ${{ inputs.fork_bun_release_asset && '0' || '' }}
         run: pnpm build:orcad-template --targets "$TARGET"
       - name: Pack the tarball
         if: steps.supported.outputs.supported == 'true'
@@ -202,8 +208,29 @@ jobs:
             echo '::endgroup::'
           done
           exit "$status"
+      - name: Compress tested standalone server for release
+        if: inputs.fork_bun_release_asset
+        working-directory: out/orca-server
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(cat "../orcad-template/targets/$TARGET/.aot")" = 1
+          tarname="orca-server-bun-linux-$ARCH.tar"
+          gzip -dc "orca-server-linux-$ARCH.tar.gz" > "$tarname"
+          zstd --check -q -T2 "$tarname" -o "$tarname.zst"
+          zstd -dc "$tarname.zst" | cmp "$tarname" -
+          sha256sum "$tarname.zst" "$tarname" > "$tarname.zst.sha256"
       - uses: actions/upload-artifact@v7
-        if: steps.supported.outputs.supported == 'true'
+        if: inputs.fork_bun_release_asset
+        with:
+          name: fork-bun-server-${{ matrix.arch }}
+          path: out/orca-server/orca-server-bun-linux-${{ matrix.arch }}.tar.zst*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        if: steps.supported.outputs.supported == 'true' && !inputs.fork_bun_release_asset
         with:
           name: orca-server-linux-${{ matrix.arch }}
           path: |
