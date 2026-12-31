@@ -1,4 +1,13 @@
+import type { OrcaProfileAuthStatus } from '../../orca-profiles/orca-profiles'
+
 export type MobilePairingConnectionMode = 'automatic' | 'local-only'
+
+/** Cloud sign-in or self-hosted Relay both enable the Anywhere pairing path. */
+export function isMobilePairingAuthSignedIn(
+  status: Pick<OrcaProfileAuthStatus, 'state' | 'selfHostedRelay'> | null | undefined
+): boolean {
+  return status?.state === 'connected' || status?.selfHostedRelay === true
+}
 
 /** Signed-out desktops default to LAN: Relay sign-in links an account and needs an explicit choice; persisted automatic does not prove consent.
  * Explicit Relay remains selectable; sign-in restores saved Anywhere. */

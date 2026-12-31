@@ -23,6 +23,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   canMintMobilePairingOffer,
+  isMobilePairingAuthSignedIn,
   type MobilePairingConnectionMode
 } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
@@ -57,9 +58,8 @@ export function MobilePane(): React.JSX.Element {
   const [refreshingNetworkInterfaces, setRefreshingNetworkInterfaces] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   const [deviceCountAtQr, setDeviceCountAtQr] = useState<number | null>(null)
-  const signedIn = useAppStoreFields(
-    ['orcaProfileAuthStatus'],
-    (state) => state.orcaProfileAuthStatus?.state === 'connected'
+  const signedIn = useAppStoreFields(['orcaProfileAuthStatus'], (state) =>
+    isMobilePairingAuthSignedIn(state.orcaProfileAuthStatus)
   )
   const settingsSearchQuery = useAppStoreKey('settingsSearchQuery')
   const [connectionMode, setConnectionMode] = useMobilePairingConnectionMode()
@@ -174,7 +174,7 @@ export function MobilePane(): React.JSX.Element {
       if (
         !canMintMobilePairingOffer({
           connectionMode: preferredMode,
-          signedIn: useAppStore.getState().orcaProfileAuthStatus?.state === 'connected'
+          signedIn: isMobilePairingAuthSignedIn(useAppStore.getState().orcaProfileAuthStatus)
         })
       ) {
         return

@@ -9,6 +9,10 @@ import { RELAY_HOST_CLOSE_REASON } from '../../../shared/remote-runtime/relay/re
 import type { MobileRelayStatusPublisher } from '../../../shared/remote-runtime/relay/mobile-relay-status'
 import type { DesktopRelayService } from './desktop-relay-service'
 import { createDesktopRelayServiceInstaller } from './desktop-relay-service-installer'
+import {
+  getSelfHostedRelayConfig,
+  selfHostedRelayAuthConfig
+} from './self-hosted/self-hosted-relay-config'
 
 export type RelayHostOptions = {
   runtimeRpc: OrcaRuntimeRpcServer
@@ -44,13 +48,20 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     whenNetworkReady: options.whenNetworkReady,
     isFenced: options.isFenced,
     create: async () => {
-      const cloudAuth = getOrcaCloudAuthConfig()
-      if (!cloudAuth.configured) {
+      const selfHosted = getSelfHostedRelayConfig()
+      const cloudAuth = selfHosted ? null : getOrcaCloudAuthConfig()
+      const authConfig =
+        selfHosted !== null
+          ? selfHostedRelayAuthConfig(selfHosted)
+          : cloudAuth?.configured
+            ? cloudAuth.config
+            : null
+      if (!authConfig) {
         return null
       }
       const { DesktopRelayService } = await import('./desktop-relay-service')
       return new DesktopRelayService({
-        authConfig: cloudAuth.config,
+        authConfig,
         userDataPath: options.userDataPath,
         appVersion: options.appVersion,
         runtimeRpc: options.runtimeRpc,

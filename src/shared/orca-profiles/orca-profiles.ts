@@ -65,6 +65,8 @@ export type OrcaProfileAuthStatus = {
   managedGate?: OrcaManagedAuthGateState
   credentialError?: string
   setupMessage?: string
+  /** Self-hosted Relay (`ORCA_RELAY_HOST_KEY`) replaces Orca Cloud sign-in for mobile pairing only. */
+  selfHostedRelay?: boolean
 }
 
 export type OrcaProfileSummary = {

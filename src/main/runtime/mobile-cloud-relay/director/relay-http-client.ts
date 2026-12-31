@@ -23,6 +23,10 @@ import {
   relayAlternateCellUrls,
   relayAuthOrigin
 } from './relay-origin-validation'
+import {
+  getSelfHostedRelayConfig,
+  signSelfHostedRelayToken
+} from '../self-hosted/self-hosted-relay-config'
 
 const RELAY_HTTP_REQUEST_DEADLINE_MS = 15_000
 const RELAY_RETRY_AFTER_MAX_MS = 5 * 60_000
@@ -127,6 +131,10 @@ export async function exchangeRelayAuthorization(input: {
   requestDeadlineMs?: number
 }): Promise<RelayAuthorization> {
   const relayHostId = deriveRelayHostId(input.keypair.publicKey)
+  const selfHosted = getSelfHostedRelayConfig()
+  if (selfHosted) {
+    return signSelfHostedRelayToken(selfHosted, relayHostId)
+  }
   const response = await (input.fetch ?? mainSessionFetch)(input.endpoint, {
     method: 'POST',
     headers: {
