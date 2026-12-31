@@ -6,11 +6,13 @@ The support switch `ORCA_DISABLE_REMOTE_RUNTIME_ONE_LINK=1` disables the Relay l
 
 ## Personal releases (default for desktop Relay)
 
-On `fix/desktop-relay-pairing-328`, set `package.json` to the next app version (for example `1.4.32802`), run `pnpm check:changed`, and push the commit. Tag that exact commit `v1.4.32802-personal` and push the tag. The `-personal` suffix selects the distribution channel; the app keeps its numeric version. Do not move existing tags. **Personal Relay installers** checks the version and release branch, builds the Windows x64 NSIS and Apple Silicon DMG, and waits for the matching branch **Fork CI** run. Both installers and their SHA-256 checksums are required before GitHub publishes a prerelease. These are manual downloads, not an automatic update feed: Windows is unsigned, macOS is ad-hoc signed without notarization, and no signing secrets are used. The prerelease does not become Latest.
+Use the same numeric `v1.4.328NN` tag for either release mode. Set the repository Actions **variable** `ORCA_FORK_RELEASE_MODE` to `personal` to select manual downloads. The tag never carries a channel suffix. On `fix/desktop-relay-pairing-328`, set `package.json` to the next version (e.g. `1.4.32802`), run `pnpm check:changed`, push the commit, and wait for **Fork CI** on that commit. Tag that exact commit `v1.4.32802` and push the tag. Never move or reuse a tag.
+
+**Personal Relay installers** checks the tag, app version and release branch. Both the Windows x64 NSIS and Apple Silicon DMG and their SHA-256 checksums are required before the workflow publishes a GitHub prerelease. Windows is unsigned and macOS is ad-hoc signed without notarization. The prerelease does not become Latest and contains no automatic update manifests.
 
 ## Cut a signed version
 
-1. Update `package.json` on the release branch. Run `pnpm check:changed --base=refs/tags/v1.4.328` and push the branch. Wait for **Fork CI**.
+1. For a new numeric version, unset `ORCA_FORK_RELEASE_MODE` or set it to `signed`. Missing credentials never cause an automatic switch to personal mode. Update `package.json` on the release branch. Run `pnpm check:changed --base=refs/tags/v1.4.328` and push the branch. Wait for **Fork CI**.
 2. In the fork's **Settings → Secrets and variables → Actions**, configure these repository secrets. Never put their values in this repository, workflow logs or chat:
    - `MAC_CERTS` (base64 Developer ID Application PKCS#12) and `MAC_CERTS_PASSWORD`.
    - `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for that team's notarization account.

@@ -17,7 +17,7 @@ env:
   ORCA_BACKGROUND_LAUNCH: '1'
 jobs:
   prepare:
-    if: github.repository == 'warm-wm/orca'
+    if: github.repository == 'warm-wm/orca' && vars.ORCA_FORK_RELEASE_MODE != 'personal'
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.pin.outputs.tag }}
