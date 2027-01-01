@@ -145,7 +145,8 @@ export function registerMobileHandlers(
         {
           address: relayOnly ? '127.0.0.1' : args?.address,
           rotate: args?.rotate,
-          reach: relayOnly ? 'this-computer' : args?.reach,
+          reach: relayOnly ? 'relay' : args?.reach,
+          relay: relayOnly,
           offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
         },
         getDefaultRouteInterfaceNames

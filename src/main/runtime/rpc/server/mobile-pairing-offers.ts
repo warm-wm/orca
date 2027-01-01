@@ -1,5 +1,5 @@
 import type { MobilePairingConnectionMode } from '#shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import { withTestRelayInvite } from './pairing/runtime-relay-test-invite'
+import { withRelayInvite, withTestRelayInvite } from './pairing/runtime-relay-test-invite'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'
 import {
   hasPendingMobileOfferRequiringRotation,
@@ -158,10 +158,14 @@ export class MobilePairingOffers {
     return this.createAutomatic(args, generation)
   }
 
-  private queuePendingRelayRevokes(createdByDeviceId?: string): boolean {
+  /** Queues Relay revokes for unused offers a rotation is about to replace. */
+  queuePendingPairingRelayRevokes(
+    scope: 'mobile' | 'runtime',
+    createdByDeviceId?: string
+  ): boolean {
     for (const offer of this.host
       .getDeviceRegistry()
-      ?.listPendingDevices('mobile', createdByDeviceId) ?? []) {
+      ?.listPendingDevices(scope, createdByDeviceId) ?? []) {
       if (offer.relayBinding && !this.host.queueRelayDeviceRevoke(offer.relayBinding)) {
         return false
       }
@@ -190,7 +194,7 @@ export class MobilePairingOffers {
       args.rotate ||
       switchingPendingPolicy ||
       (pending != null && pending.deviceId === args.rotateFromDeviceId)
-    if (rotate && !this.queuePendingRelayRevokes(args.createdByDeviceId)) {
+    if (rotate && !this.queuePendingPairingRelayRevokes('mobile', args.createdByDeviceId)) {
       return pairingUnavailable(
         'device_registry_unavailable',
         'Could not persist Relay cleanup before rotating the pairing code.'
@@ -221,7 +225,7 @@ export class MobilePairingOffers {
         isGenerationCurrent: (gen) => args.accountPhone !== undefined || gen === this.generation,
         storeConnectionMode: (deviceId, mode) => this.storeConnectionMode(deviceId, mode),
         queuePendingRelayRevokes: (createdByDeviceId) =>
-          this.queuePendingRelayRevokes(createdByDeviceId),
+          this.queuePendingPairingRelayRevokes('mobile', createdByDeviceId),
         queueOrRetainRelayDeviceRevoke: (deviceId, binding) =>
           this.queueOrRetainRelayDeviceRevoke(deviceId, binding),
         discardPendingDevice: (deviceId) => this.discardPending(deviceId),
@@ -247,9 +251,8 @@ export class MobilePairingOffers {
     }
   }
 
-  /** Test-only, dev builds (runtime-relay-endpoint.ts): a paired-desktop offer with a Relay invite. */
-  withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
-    return withTestRelayInvite(offer, {
+  private relayInviteHost() {
+    return {
       provider: async () => {
         const install = this.host.getRelayProviderInstaller()
         if (!this.host.getRelayProvider() && install) {
@@ -258,8 +261,19 @@ export class MobilePairingOffers {
         return this.host.getRelayProvider()
       },
       bind: this.host.setRelayDeviceBinding,
-      retain: (deviceId, binding) => this.queueOrRetainRelayDeviceRevoke(deviceId, binding)
-    })
+      retain: (deviceId: string, binding: RelayDeviceBinding) =>
+        this.queueOrRetainRelayDeviceRevoke(deviceId, binding)
+    }
+  }
+
+  /** Adds a Relay invite to a paired-desktop offer, binding the device to it. */
+  withRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
+    return withRelayInvite(offer, this.relayInviteHost())
+  }
+
+  /** Dev builds only: keeps normal desktop pairing links direct unless opted in. */
+  withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
+    return withTestRelayInvite(offer, this.relayInviteHost())
   }
 
   /** Drop a never-scanned mobile pending credential after a failed Anywhere mint. */

@@ -148,6 +148,9 @@ export function createPairingParts(host: PairingPartsHost) {
     createMobilePairingOffer: mobileOffers.create.bind(mobileOffers),
     createPairingOffer: directOffers.create.bind(directOffers),
     discardPendingMobilePairingDevice: mobileOffers.discardPending.bind(mobileOffers),
+    queuePendingPairingRelayRevokes:
+      mobileOffers.queuePendingPairingRelayRevokes.bind(mobileOffers),
+    withRelayInvite: mobileOffers.withRelayInvite.bind(mobileOffers),
     ensureNetworkExposure: () => host.listener().ensureNetworkExposure(),
     getBoundWebSocketHost: () => host.listener().bound,
     getDeviceRegistry: () => identity.deviceRegistry,

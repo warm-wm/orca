@@ -7,7 +7,7 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Pair a phone or another Orca with the Orca already running here, without restarting it',
     usage:
-      'orca pair [--mobile [--relay]] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
+      'orca pair [--mobile] [--relay] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'mobile',
@@ -19,9 +19,10 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'Asks the Orca running for this profile (desktop app, `orca serve`, or its service) for a pairing offer. Nothing restarts and existing clients stay connected.',
       'Without --mobile it prints an access link for another Orca (Settings → Remote Orca Servers → Add Server). --mobile prints a QR code and link for Orca Mobile.',
-      '--address is the host or IP the client should dial, such as a Tailscale address. Without it Orca picks this machine’s default LAN address.',
-      'The first network pairing makes a loopback-only Orca listen on every interface, as pairing from the desktop app does. An Orca started on a fixed address (`orca serve --bind`, or an SSH-managed server) keeps it; on loopback, phones pair only through --relay or an --address that forwards to it.',
-      'Mobile pairing is LAN-only (same network or tailnet) unless --relay is given; Relay needs this host’s Orca signed in (`orca auth login`).',
+      '--relay pairs through Orca Relay instead of a direct address: with --mobile it prints a Relay phone QR code; without --mobile it prints a Relay-only access link for another Orca. Relay needs this host signed in (`orca auth login`) or configured for self-hosted Relay.',
+      '--address is the host or IP the client should dial, such as a Tailscale address. Without it Orca picks this machine’s default LAN address; --relay does not need a reachable address.',
+      'The first network pairing makes a loopback-only Orca listen on every interface, as pairing from the desktop app does. An Orca started on a fixed address (`orca serve --bind`, or an SSH-managed server) keeps it; on loopback, pair through --relay or an --address that forwards to it.',
+      'Mobile pairing is LAN-only (same network or tailnet) unless --relay is given; desktop access links are LAN/Tailscale-only unless --relay is given.',
       'An unused offer is reused until --rotate replaces it. After Orca restarts it can’t be printed again, so a new one is made and the earlier link keeps working until --rotate. Clients that already paired keep their access.',
       'Use `orca pair devices` to find the device ID and `orca pair revoke <id>` to remove access.',
       "--grant-desktop-control lets Orca drive this machine's desktop (orca computer) for the paired Orca. Off, Orca won't do it for the client; anything with a terminal here can. It applies only to an access link, not to a phone.",
@@ -31,6 +32,8 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
       'orca pair --mobile',
       'orca pair --mobile --address 100.64.1.20',
       'orca pair --address 100.64.1.20',
+      'orca pair --relay',
+      'orca pair --mobile --relay',
       'orca pair --mobile --rotate --json'
     ]
   },

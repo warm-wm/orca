@@ -7,13 +7,15 @@ import { encodePairingOffer, parsePairingCode } from './pairing'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /**
- * Relay reach for a paired runtime (installed fork or opted-in development build): the
- * host's cell, Relay host id and first invite, kept where a paired server keeps its address. No
- * socket opener can dial it, so a host reached this way is reached only over its Relay link.
+ * Relay reach for a paired runtime (installed fork, self-hosted Relay host, or dev build with
+ * `ORCA_TEST_RUNTIME_RELAY_PAIRING`): the host's cell, Relay host id and first invite, kept where
+ * a paired server keeps its address. No socket opener can dial it, so a host reached this way is
+ * reached only over its Relay link.
  */
 const RELAY_ENDPOINT_PREFIX = 'orca-relay:'
 const RUNTIME_RELAY_PAIRING_TEST_SWITCH = 'ORCA_TEST_RUNTIME_RELAY_PAIRING'
 
+/** Normal desktop pairing links stay direct in dev builds unless this switch opts in. */
 export function devRuntimeRelayInviteRequested(): boolean {
   return unshippedTestSwitchOn(RUNTIME_RELAY_PAIRING_TEST_SWITCH)
 }
@@ -22,17 +24,26 @@ export function packagedDesktopRelayPairingEnabled(): boolean {
   return hasAppEnvironment() && getAppEnvironment().isPackaged()
 }
 
-export function runtimeRelayPairingTestSwitchOn(): boolean {
-  return packagedDesktopRelayPairingEnabled() || devRuntimeRelayInviteRequested()
+function selfHostedRelayConfigured(): boolean {
+  return typeof process !== 'undefined' && Boolean(process.env?.ORCA_RELAY_HOST_KEY?.trim())
 }
 
-/** Token auth carries capabilities on direct sockets; over Relay only for the test pairing, so a
- *  phone's Relay auth keeps the exact v2 key set every host accepts. */
+/** Both sides: a host mints runtime offers with a Relay invite, a client pairs over it. */
+export function runtimeRelayPairingTestSwitchOn(): boolean {
+  return (
+    packagedDesktopRelayPairingEnabled() ||
+    devRuntimeRelayInviteRequested() ||
+    selfHostedRelayConfigured()
+  )
+}
+
+/** Token auth carries capabilities on direct sockets; over Relay only when runtime Relay pairing is on,
+ *  so a phone's Relay auth keeps the exact v2 key set every host accepts. */
 export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boolean {
   return transport === 'direct' || runtimeRelayPairingTestSwitchOn()
 }
 
-/** Under the test switch, a paired desktop with a Relay binding reaches its host over Relay. */
+/** A paired desktop with a Relay binding reaches its host over Relay when runtime Relay pairing is on. */
 export function isTestRelayRuntimeDevice(
   device: { scope: string; relayBinding?: unknown } | null | undefined
 ): boolean {
@@ -106,7 +117,7 @@ export function redactRuntimeRelayEndpoint(endpoint: string): string {
   return `${RELAY_ENDPOINT_PREFIX}${reach?.relayHostId ?? 'invalid'}`
 }
 
-/** Under the test switch, a pairing code with a Relay invite pairs over Relay only. */
+/** A runtime pairing code with a Relay invite pairs over Relay only. */
 export function withTestRelayReach(pairingCode: string): string {
   const offer = runtimeRelayPairingTestSwitchOn() ? parsePairingCode(pairingCode) : null
   if (!offer?.relay || offer.scope === 'mobile') {

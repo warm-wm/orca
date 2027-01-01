@@ -52,6 +52,8 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
   }
   if (offer.endpoint) {
     lines.push('', `The client will connect to ${offer.endpoint}.`)
+  } else if (offer.scope === 'runtime') {
+    lines.push('', 'The client will connect through Orca Relay.')
   }
   lines.push('Treat the link like a password: it grants access to this Orca.')
   return lines.join('\n')
@@ -86,9 +88,6 @@ function requirePairingOwner(client: RuntimeClient): void {
 export const PAIR_HANDLERS: Record<string, CommandHandler> = {
   pair: async ({ client, flags, json }) => {
     const mobile = flags.get('mobile') === true
-    if (flags.get('relay') === true && !mobile) {
-      throw new RuntimeClientError('invalid_argument', '--relay applies only with --mobile')
-    }
     if (flags.get('grant-desktop-control') === true && mobile) {
       throw new RuntimeClientError(
         'invalid_argument',

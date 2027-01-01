@@ -92,7 +92,7 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
     })
     .superRefine((offer, ctx) => {
       if (offer.relay && offer.scope === 'runtime') {
-        // Relay v1 supports mobile only; runtime offers would promise unsupported routing/credentials.
+        // Runtime Relay offers omit scope so older readers pair them as runtime; explicit runtime scope stays refused.
         ctx.addIssue({
           code: 'custom',
           path: ['relay'],

@@ -354,6 +354,8 @@ A browser paired with the server can show the phone QR code itself: turn on **Or
 
 A server bound to loopback, such as one Orca manages over SSH or `--bind 127.0.0.1`, stays on loopback. Pair a phone with it through Orca Relay: sign the server in with `orca auth login`, then run `orca pair --mobile --relay`. Or pass `--address` for a tunnel that forwards to it.
 
+To pair another Orca desktop with that server over Relay instead of a LAN or Tailscale address, run `orca pair --relay` on the server. The printed access link works only through Orca Relay, so the desktop does not need a direct route to the server; paste it into **Settings → Remote Orca Servers → Add Server**.
+
 ### A Mac reached only over SSH
 
 On a packaged macOS app, `orca serve` uses the desktop app's server, which needs a desktop login: started from an SSH session with nobody logged in, it aborts at startup. To serve such a Mac, ask for Orca's Node server instead. It has no in-app updater, so update the app yourself (for example with `brew upgrade --cask stablyai/orca/orca`) and restart the server:

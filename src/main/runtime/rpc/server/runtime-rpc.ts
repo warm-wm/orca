@@ -204,8 +204,19 @@ export class OrcaRuntimeRpcServer implements BotShareDevices {
     return this.parts.mobileOffers.createForAccountPhone(deviceName, pass)
   }
 
+  withRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
+    return this.parts.mobileOffers.withRelayInvite(offer)
+  }
+
   withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
     return this.parts.mobileOffers.withTestRelayInvite(offer)
+  }
+
+  queuePendingPairingRelayRevokes(
+    scope: 'mobile' | 'runtime',
+    createdByDeviceId?: string
+  ): boolean {
+    return this.parts.mobileOffers.queuePendingPairingRelayRevokes(scope, createdByDeviceId)
   }
 
   discardPendingMobilePairingDevice(deviceId: string): void {

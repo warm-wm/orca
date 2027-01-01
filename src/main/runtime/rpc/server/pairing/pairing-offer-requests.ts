@@ -35,6 +35,8 @@ export type PairingOfferServer = Pick<
   | 'ensureNetworkExposure'
   | 'getBoundWebSocketHost'
   | 'getNetworkExposureBindHost'
+  | 'queuePendingPairingRelayRevokes'
+  | 'withRelayInvite'
 >
 
 const NO_PAIRING_ADDRESS_GUIDANCE =
@@ -137,9 +139,23 @@ export async function requestRuntimePairingOffer(
     grants?: readonly RuntimeDeviceGrant[]
     offerTtlMs?: number
     createdByDeviceId?: string
+    /** Relay-only offer: never needs a reachable LAN address or listener widening. */
+    relay?: boolean
   },
   lookup: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
 ): Promise<ReturnType<PairingOfferServer['createPairingOffer']>> {
+  if (args.relay) {
+    return server.createPairingOffer({
+      address: '127.0.0.1',
+      rotate: args.rotate,
+      name: `Runtime ${new Date().toLocaleDateString()}`,
+      scope: 'runtime',
+      reach: 'relay',
+      grants: args.grants,
+      offerTtlMs: args.offerTtlMs,
+      createdByDeviceId: args.createdByDeviceId
+    })
+  }
   const ip = await pairingAddress(server, args.address, lookup)
   if (!ip) {
     return noPairingAddress(server, 'runtime')
@@ -234,26 +250,60 @@ export async function createOwnerPairingOffer(
       qr: await renderServePairingQr(offer.pairingUrl)
     }
   }
+  if (
+    params.relay &&
+    params.rotate &&
+    !server.queuePendingPairingRelayRevokes('runtime', createdByDeviceId)
+  ) {
+    return pairingUnavailable(
+      'device_registry_unavailable',
+      'Could not persist Relay cleanup before rotating the pairing code.'
+    )
+  }
   const offer = await requestRuntimePairingOffer(
     server,
     {
       address: params.address,
       rotate: params.rotate,
       grants: params.grantDesktopControl ? ['desktop-control'] : [],
-      createdByDeviceId
+      createdByDeviceId,
+      relay: params.relay === true
     },
     lookup
   )
   if (!offer.available) {
     return { available: false, reason: offer.reason, guidance: offer.guidance }
   }
+  if (!params.relay) {
+    return {
+      available: true,
+      scope: 'runtime',
+      pairingUrl: offer.pairingUrl,
+      endpoint: offer.endpoint,
+      deviceId: offer.deviceId,
+      webClientUrl: offer.webClientUrl,
+      connectionMode: null,
+      qr: null
+    }
+  }
+  const relayOffer = await server.withRelayInvite(offer)
+  if (!relayOffer.available) {
+    return {
+      available: false,
+      reason: relayOffer.reason,
+      guidance:
+        ownerRelayGuidance(relayOffer.relayFailure, isLoopbackPinned(server)) ??
+        relayOffer.guidance,
+      ...(relayOffer.relayFailure ? { relayFailure: relayOffer.relayFailure } : {})
+    }
+  }
   return {
     available: true,
     scope: 'runtime',
-    pairingUrl: offer.pairingUrl,
-    endpoint: offer.endpoint,
-    deviceId: offer.deviceId,
-    webClientUrl: offer.webClientUrl,
+    pairingUrl: relayOffer.pairingUrl,
+    endpoint: null,
+    deviceId: relayOffer.deviceId,
+    webClientUrl: null,
     connectionMode: null,
     qr: null
   }
