@@ -55,6 +55,8 @@ export type StructuredAgentSessionOptionState = AgentSessionChildPermissionField
   newChat?: true
   /** Latest catalog observation, separate from static old-host seed knowledge. */
   catalogNamesConfiguredModel?: boolean
+  /** The agent's provider catalog is authoritative; Orca's CLI upgrade models are not part of its menu. */
+  usesLocalModelCatalog?: true
   acceptedInputSources?: Partial<
     Record<keyof AgentSessionAcceptedInputSources, 'saved' | 'seeded' | 'policy' | 'picked'>
   >
@@ -119,6 +121,17 @@ export function applyStructuredAgentSessionModelCatalog(
   const catalogSignedOut = catalog.unavailable?.reason === 'notSignedIn'
   if (Boolean(state.catalogSignedOut) !== catalogSignedOut) {
     state = { ...state, catalogSignedOut }
+  }
+  if (catalog.origin !== 'unknown') {
+    const usesLocalModelCatalog = catalog.usesLocalModelCatalog === true
+    if (Boolean(state.usesLocalModelCatalog) !== usesLocalModelCatalog) {
+      if (usesLocalModelCatalog) {
+        state = { ...state, usesLocalModelCatalog: true }
+      } else {
+        const { usesLocalModelCatalog: _previous, ...rest } = state
+        state = rest
+      }
+    }
   }
   const catalogNamesConfiguredModel =
     catalog.origin === 'unknown' || catalog.unavailable

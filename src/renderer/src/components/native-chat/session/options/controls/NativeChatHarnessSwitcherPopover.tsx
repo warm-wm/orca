@@ -30,6 +30,7 @@ import type {
   SessionOptionsCliUpdate,
   SessionOptionValue
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import { modelMenuCliUpdate } from '../../../../../../../shared/native-chat/input/session-options/native-chat-model-menu-cli-update'
 import {
   sessionOptionsCliUpdateFromView,
   useNativeChatCliUpdate
@@ -96,6 +97,7 @@ type NativeChatHarnessSwitcherPopoverProps = {
   options: readonly SessionOptionDescriptor[]
   pendingIds: ReadonlySet<string>
   cliUpdate?: SessionOptionsCliUpdate
+  usesLocalModelCatalog?: boolean
   onActiveCliUpdated?: () => void
   onSetOption: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
   onClose: () => void
@@ -143,6 +145,7 @@ function HarnessSwitcherBody({
   options,
   pendingIds,
   cliUpdate,
+  usesLocalModelCatalog,
   onActiveCliUpdated,
   onSetOption,
   onClose,
@@ -256,8 +259,12 @@ function HarnessSwitcherBody({
   const paneCliUpdateView = useNativeChatCliUpdate(target, displayedAgent, onDisplayedCliUpdated)
   const displayedCliUpdate = useMemo(() => {
     const resolved = sessionOptionsCliUpdateFromView(paneCliUpdateView)
-    return displayedAgent === activeAgent ? (resolved ?? cliUpdate) : resolved
-  }, [paneCliUpdateView, displayedAgent, activeAgent, cliUpdate])
+    const active = displayedAgent === activeAgent
+    return modelMenuCliUpdate(
+      active ? (resolved ?? cliUpdate) : resolved,
+      active && usesLocalModelCatalog
+    )
+  }, [paneCliUpdateView, displayedAgent, activeAgent, cliUpdate, usesLocalModelCatalog])
   const listedModelIds = useMemo(() => {
     const ids = new Set<string>()
     if (displayedEntry && displayedEntry.catalog.origin !== 'unknown') {

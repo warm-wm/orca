@@ -21,7 +21,8 @@ export function agentModelCatalogListingKey(entry: AgentModelCatalogEntry): stri
       serializedAgentModelCatalogListing(listing)?.models,
       listing.fastModeSupport ?? null,
       listing.complete ?? null,
-      listing.listsEveryModel ?? null
+      listing.listsEveryModel ?? null,
+      listing.usesLocalModelCatalog ?? null
     ]
   return JSON.stringify([
     facts(entry.discovered),

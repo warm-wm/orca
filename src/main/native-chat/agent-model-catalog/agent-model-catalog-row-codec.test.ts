@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { agentModelCatalogEntry } from './agent-model-catalog-entry'
+import {
+  agentModelCatalogEntry,
+  agentModelCatalogResultFromEntry
+} from './agent-model-catalog-entry'
 import { AgentModelCatalogInternPool } from './agent-model-catalog-intern'
 import {
   decodeCatalogRowJson,
@@ -56,6 +59,54 @@ describe('agent-model-catalog-row-codec', () => {
     const saved: unknown = JSON.parse(await decodeCatalogRowJson(json))
 
     expect(parseCatalogEntry(saved, new AgentModelCatalogInternPool())?.models).toEqual([model])
+  })
+
+  it('round-trips a provider-owned Codex catalog flag and its exact models', async () => {
+    const entry = agentModelCatalogEntry(
+      'codex',
+      'flux',
+      {
+        models: [
+          {
+            id: 'agent-plan:0:gpt-6-2-sol-261117',
+            label: 'GPT-6.2 Sol',
+            isDefault: false,
+            efforts: []
+          },
+          {
+            id: 'agent-plan:0:deepseek-v4-1-flash-1214-261214',
+            label: 'deepseek-v4.1-flash-1214',
+            isDefault: false,
+            efforts: []
+          }
+        ],
+        origin: 'probe',
+        at: 1000,
+        complete: true,
+        usesLocalModelCatalog: true
+      },
+      null,
+      null,
+      'stamp',
+      undefined,
+      1000
+    )
+    expect(entry).not.toBeNull()
+
+    const row = await encodeCatalogRow(entry!)
+    const parsed = parseCatalogEntry(
+      JSON.parse(await decodeCatalogRowJson(row.json)),
+      new AgentModelCatalogInternPool()
+    )
+
+    expect(parsed?.discovered?.usesLocalModelCatalog).toBe(true)
+    expect(parsed?.models.map(({ id, label }) => [id, label])).toEqual([
+      ['agent-plan:0:gpt-6-2-sol-261117', 'GPT-6.2 Sol'],
+      ['agent-plan:0:deepseek-v4-1-flash-1214-261214', 'deepseek-v4.1-flash-1214']
+    ])
+    expect(parsed && agentModelCatalogResultFromEntry(parsed, false, false)).toMatchObject({
+      usesLocalModelCatalog: true
+    })
   })
 })
 

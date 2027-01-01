@@ -38,5 +38,7 @@ export type AgentSessionModelCatalogResult = {
       /** The models are this workspace's: its own config adds or removes some, so the answer serves
        *  no other workspace. Absent from an older host. */
       modelsDifferByWorkspace?: true
+      /** Codex lists from its configured model catalog; those rows are the whole menu. Absent from an older host. */
+      usesLocalModelCatalog?: true
     }
 )

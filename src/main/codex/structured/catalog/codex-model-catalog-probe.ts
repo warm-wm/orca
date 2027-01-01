@@ -173,6 +173,7 @@ export function createCodexModelCatalogProbe(
             ? { canPersistVerification: false }
             : {}),
           ...(cwd && listing.configured ? { configured: listing.configured } : {}),
+          ...(listing.usesLocalModelCatalog ? { usesLocalModelCatalog: true as const } : {}),
           origin: 'probe',
           ...(unavailable ? { unavailable } : {})
         })

@@ -176,6 +176,8 @@ export type SessionOptionsSurface = {
   checkCliUpdate?: () => void
   /** Absent for Orca's own CLI copy and a Command override, and while no listed model needs an update. */
   cliUpdate?: SessionOptionsCliUpdate
+  /** The chat's provider catalog is authoritative; the model menu keeps no CLI upgrade rows. */
+  usesLocalModelCatalog?: true
   /** Live local admission for a structured action, before consuming its composer trigger. */
   admits?: (id: string, value: SessionOptionValue) => boolean
   getSnapshot(): SessionOptionDescriptor[]

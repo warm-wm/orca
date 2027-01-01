@@ -48,6 +48,8 @@ export type AgentModelCatalogSuccess = {
   launchOnlyModelId?: string
   relisted?: AgentModelCatalogRelisting
   listsEveryModel?: true
+  /** Codex lists from its configured model catalog; those rows are the whole menu. */
+  usesLocalModelCatalog?: true
   /** Successful model listings can still report that chats cannot start. */
   unavailable?: AgentSessionUnavailable
 }
@@ -61,6 +63,8 @@ export type AgentModelCatalogListing = {
   listedAt?: number
   /** Discovery left out no model a chat in its folder can offer, so a chat's repeats add none. */
   listsEveryModel?: true
+  /** Codex lists from its configured model catalog; those rows are the whole menu. */
+  usesLocalModelCatalog?: true
   complete?: boolean
 }
 
@@ -122,11 +126,14 @@ export function agentModelCatalogResultFromEntry(
   const models = withPublished(
     useConfigured ? entry.models : (entry.discovered?.models ?? entry.models)
   )
+  const usesLocalModelCatalog =
+    entry.discovered?.usesLocalModelCatalog === true || entry.live?.usesLocalModelCatalog === true
   return {
     origin: entry.origin,
     models: models.map((m) => (namesDefault ? { ...m } : withoutDefaultModelFlags(m, entry.agent))),
     ...(entry.fastModeSupport ? { fastModeSupport: entry.fastModeSupport } : {}),
     fetchedAt: entry.fetchedAt,
+    ...(usesLocalModelCatalog ? { usesLocalModelCatalog: true as const } : {}),
     listingNamesConfiguredModel:
       namesDefault && (listingNamesConfiguredModel || (useConfigured && entry.configured !== null))
   }
@@ -259,7 +266,8 @@ function buildEntryWithSuccess(
         origin: success.origin,
         at,
         complete: success.complete === true,
-        ...(success.fastModeSupport ? { fastModeSupport: success.fastModeSupport } : {})
+        ...(success.fastModeSupport ? { fastModeSupport: success.fastModeSupport } : {}),
+        ...(success.usesLocalModelCatalog ? { usesLocalModelCatalog: true as const } : {})
       },
       null,
       choice
@@ -294,6 +302,7 @@ function buildEntryWithSuccess(
     origin: success.origin,
     at,
     ...(success.listsEveryModel ? { listsEveryModel: true } : {}),
+    ...(success.usesLocalModelCatalog ? { usesLocalModelCatalog: true as const } : {}),
     ...(typeof success.complete === 'boolean' ? { complete: success.complete } : {})
   }
   let configured = previous?.configured ?? null

@@ -156,6 +156,7 @@ function parseListing(
     at: row.at,
     ...(typeof row.listedAt === 'number' ? { listedAt: row.listedAt } : {}),
     ...(row.listsEveryModel === true ? { listsEveryModel: true } : {}),
+    ...(row.usesLocalModelCatalog === true ? { usesLocalModelCatalog: true } : {}),
     ...(typeof row.complete === 'boolean' ? { complete: row.complete } : {})
   }
 }

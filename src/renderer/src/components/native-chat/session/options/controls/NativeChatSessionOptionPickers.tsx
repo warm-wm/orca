@@ -94,6 +94,7 @@ type SessionOptionPopoverProps = {
   demandModelCatalog?: () => void
   checkCliUpdate?: () => void
   cliUpdate?: SessionOptionsCliUpdate
+  usesLocalModelCatalog?: boolean
   model: SessionOptionDescriptor
   options: readonly SessionOptionDescriptor[]
   isWorking: boolean
@@ -356,6 +357,7 @@ function SessionOptionPopover(props: SessionOptionPopoverProps): React.JSX.Eleme
             options={options}
             pendingIds={pendingIds}
             cliUpdate={props.cliUpdate}
+            usesLocalModelCatalog={props.usesLocalModelCatalog}
             onActiveCliUpdated={demandModelCatalog}
             onSetOption={set}
             onClose={() => setOpen(false)}
@@ -449,6 +451,7 @@ function NativeChatSessionOptionPickersInner({
         demandModelCatalog={surface.demandModelCatalog}
         checkCliUpdate={surface.checkCliUpdate}
         cliUpdate={surface.cliUpdate}
+        usesLocalModelCatalog={surface.usesLocalModelCatalog === true}
         model={model}
         options={options}
         isWorking={isWorking}

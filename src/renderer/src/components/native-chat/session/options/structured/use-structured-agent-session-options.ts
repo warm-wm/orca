@@ -13,6 +13,7 @@ import { useAppStore } from '@/store/index'
 import { isAgentCliUpdateAgent } from '../../../../../../../shared/agent-launch/installation/agent-cli-update'
 import { structuredAgentSessionSeedCatalog } from '../../../../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
 import type { SessionOptionsSurface } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import { modelMenuCliUpdate } from '../../../../../../../shared/native-chat/input/session-options/native-chat-model-menu-cli-update'
 import {
   lockedStructuredAgentSessionOptionSnapshot,
   structuredAgentSessionOptionSnapshot
@@ -203,6 +204,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     [pickerOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
   )
   const { demandModelCatalog } = hostCatalog
+  const usesLocalModelCatalog = optionState.usesLocalModelCatalog === true
   // The updated CLI lists the models it was too old for.
   const cliUpdate = useNativeChatCliUpdate(target, agent, demandModelCatalog)
   // Opening the model picker refreshes this agent's CLI update & 5-min model list on demand.
@@ -213,19 +215,31 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
         .checkAgentCliUpdatesOnOpen(target, { agents: [agent], refreshModelList: true })
     }
   }, [agent, target])
-  const surfaceCliUpdate = useMemo(() => sessionOptionsCliUpdateFromView(cliUpdate), [cliUpdate])
+  const surfaceCliUpdate = useMemo(
+    () => modelMenuCliUpdate(sessionOptionsCliUpdateFromView(cliUpdate), usesLocalModelCatalog),
+    [cliUpdate, usesLocalModelCatalog]
+  )
   const optionSurface = useMemo<SessionOptionsSurface>(
     () => ({
       getSnapshot: () => optionSnapshot,
       demandModelCatalog,
       checkCliUpdate,
       ...(surfaceCliUpdate ? { cliUpdate: surfaceCliUpdate } : {}),
+      ...(usesLocalModelCatalog ? { usesLocalModelCatalog: true as const } : {}),
       admits: writer.admits,
       setOption,
       invokeAction: async () => ({ snapshot: optionSnapshot }),
       subscribe: () => () => {}
     }),
-    [setOption, optionSnapshot, demandModelCatalog, checkCliUpdate, writer, surfaceCliUpdate]
+    [
+      setOption,
+      optionSnapshot,
+      demandModelCatalog,
+      checkCliUpdate,
+      writer,
+      surfaceCliUpdate,
+      usesLocalModelCatalog
+    ]
   )
 
   const agentSteerInterrupts = structuredAgentSteerInterrupts(
