@@ -1,6 +1,5 @@
 import { lstat, readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
-import { runProcess } from '@orca/process-host'
 import {
   parseRawManagedPolicy,
   type OrcaManagedPolicyLoadState
@@ -93,6 +92,7 @@ async function readMacOsManagedPolicy(
       }
     }
     try {
+      const { runProcess } = await import('@orca/process-host')
       const result = await runProcess({
         program: '/usr/bin/plutil',
         args: ['-convert', 'json', '-o', '-', plistPath],
@@ -174,6 +174,7 @@ function readWindowsManagedPolicyFromNativeRegistry(
 export async function readWindowsManagedPolicy(
   regKey: string = WINDOWS_MANAGED_POLICY_REG_KEY,
   queryKey: (key: string) => Promise<WindowsRegQueryResult> = async (key) => {
+    const { runProcess } = await import('@orca/process-host')
     const result = await runProcess({
       program: trustedWindowsRegExePath(),
       args: ['query', key],

@@ -131,7 +131,7 @@ export async function exchangeRelayAuthorization(input: {
   requestDeadlineMs?: number
 }): Promise<RelayAuthorization> {
   const relayHostId = deriveRelayHostId(input.keypair.publicKey)
-  const selfHosted = getSelfHostedRelayConfig()
+  const selfHosted = await getSelfHostedRelayConfig()
   if (selfHosted) {
     return signSelfHostedRelayToken(selfHosted, relayHostId)
   }

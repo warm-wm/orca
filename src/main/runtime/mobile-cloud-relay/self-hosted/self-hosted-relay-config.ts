@@ -1,5 +1,5 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { isDeviceManaged } from '../../../orca-profiles/managed-policy/managed-policy-state'
 
@@ -42,12 +42,12 @@ function canonicalOrigin(value: string | undefined, name: string): string {
   return trimmed
 }
 
-function readPrivateKeyPem(raw: string): string {
+async function readPrivateKeyPem(raw: string): Promise<string> {
   const value = raw.trim()
   if (value.includes('-----BEGIN')) {
     return value.includes('\\n') ? value.replace(/\\n/g, '\n') : value
   }
-  return readFileSync(value, 'utf8')
+  return await readFile(value, 'utf8')
 }
 
 function base64Url(value: Buffer | string): string {
@@ -59,9 +59,9 @@ export function isSelfHostedRelayActive(env: NodeJS.ProcessEnv = process.env): b
   return Boolean(env.ORCA_RELAY_HOST_KEY?.trim()) && !isDeviceManaged()
 }
 
-export function getSelfHostedRelayConfig(
+export async function getSelfHostedRelayConfig(
   env: NodeJS.ProcessEnv = process.env
-): SelfHostedRelayConfig | null {
+): Promise<SelfHostedRelayConfig | null> {
   const rawKey = env.ORCA_RELAY_HOST_KEY?.trim()
   if (!rawKey || isDeviceManaged()) {
     return null
@@ -72,7 +72,7 @@ export function getSelfHostedRelayConfig(
     'ORCA_RELAY_AUTH_ISSUER'
   )
   const keyId = env.ORCA_RELAY_HOST_KEY_ID?.trim() || DEFAULT_KEY_ID
-  const privateKey = createPrivateKey(readPrivateKeyPem(rawKey))
+  const privateKey = createPrivateKey(await readPrivateKeyPem(rawKey))
   if (
     privateKey.asymmetricKeyType !== 'ec' ||
     privateKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1'

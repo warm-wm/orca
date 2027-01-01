@@ -16,7 +16,7 @@ export async function readRelayAuthContext(
   userDataPath: string,
   rejectedAccessToken?: string
 ): Promise<RelayAuthContext | null> {
-  if (getSelfHostedRelayConfig() !== null) {
+  if ((await getSelfHostedRelayConfig()) !== null) {
     return {
       identity: { ...SELF_HOSTED_RELAY_IDENTITY },
       accessToken: SELF_HOSTED_RELAY_ACCESS_TOKEN,

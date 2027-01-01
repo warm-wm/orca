@@ -48,7 +48,7 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     whenNetworkReady: options.whenNetworkReady,
     isFenced: options.isFenced,
     create: async () => {
-      const selfHosted = getSelfHostedRelayConfig()
+      const selfHosted = await getSelfHostedRelayConfig()
       const cloudAuth = selfHosted ? null : getOrcaCloudAuthConfig()
       const authConfig =
         selfHosted !== null
